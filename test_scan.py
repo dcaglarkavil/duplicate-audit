@@ -73,3 +73,17 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout), {"duplicates": [], "errors": []})
             result = subprocess.run(command + ["--min-size", "-1"], capture_output=True)
             self.assertEqual(result.returncode, 2)
+
+    def test_summary_omits_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("private-a", "private-b"):
+                (root / name).write_bytes(b"same")
+            result = subprocess.run(
+                [sys.executable, "-m", "duplicate_audit", tmp, "--summary"],
+                capture_output=True, text=True, check=True
+            )
+            self.assertEqual(json.loads(result.stdout), {
+                "duplicate_groups": 1, "files_in_groups": 2, "error_count": 0
+            })
+            self.assertNotIn(tmp, result.stdout)

@@ -66,11 +66,19 @@ def main():
                         help="ignore files smaller than this many bytes")
     parser.add_argument("--exclude-dir", action="append", default=[], metavar="NAME",
                         help="skip directories with this name (repeatable)")
+    parser.add_argument("--summary", action="store_true",
+                        help="print counts only, without file paths or error details")
     args = parser.parse_args()
     if not args.directory.is_dir():
         parser.error("directory must exist")
     groups, errors = scan(args.directory, args.min_size, args.exclude_dir)
-    print(json.dumps({"duplicates": groups, "errors": errors}, indent=2))
+    if args.summary:
+        report = {"duplicate_groups": len(groups),
+                  "files_in_groups": sum(len(group) for group in groups),
+                  "error_count": len(errors)}
+    else:
+        report = {"duplicates": groups, "errors": errors}
+    print(json.dumps(report, indent=2))
     return 1 if errors else 0
 
 

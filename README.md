@@ -31,3 +31,13 @@ duplicate-audit /path/to/folder --min-size 1024 --exclude-dir .git --exclude-dir
 
 The minimum size is in bytes. Repeat `--exclude-dir` to skip multiple names.
 The tool only reports matches. Review the paths before taking any manual action.
+
+## Try a safe demo
+
+From a checkout, run `python3 demo.py`. The demo creates three sample files in a
+temporary directory, reports one duplicate group, then removes its own samples.
+
+## Share a summary
+
+Use `duplicate-audit /path/to/folder --summary` to output counts without file
+paths or error details. This mode still returns exit status 1 if errors occurred.
