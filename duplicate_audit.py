@@ -15,16 +15,27 @@ def digest(path):
     return hasher.hexdigest()
 
 
-def scan(root):
-    """Return duplicate groups and paths that could not be read."""
+def scan(root, min_size=0, exclude_dirs=()):
+    """Return duplicate groups and paths that could not be read.
+
+    Excluded directory names are matched at every depth. Symlinks are skipped.
+    """
+    if min_size < 0:
+        raise ValueError("min_size must be non-negative")
+    excluded = set(exclude_dirs)
     sizes = defaultdict(list)
     errors = []
-    for directory, _, names in os.walk(root, followlinks=False, onerror=lambda e: errors.append(str(e))):
+    for directory, dirs, names in os.walk(
+        root, followlinks=False, onerror=lambda e: errors.append(str(e))
+    ):
+        dirs[:] = [name for name in dirs if name not in excluded]
         for name in names:
             path = Path(directory) / name
             try:
                 if not path.is_symlink() and path.is_file():
-                    sizes[path.stat().st_size].append(path)
+                    size = path.stat().st_size
+                    if size >= min_size:
+                        sizes[size].append(path)
             except OSError as exc:
                 errors.append(str(exc))
     groups = []
@@ -41,13 +52,24 @@ def scan(root):
     return sorted(groups), errors
 
 
+def nonnegative_int(value):
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be non-negative")
+    return number
+
+
 def main():
     parser = argparse.ArgumentParser(description="Report identical files without changing them.")
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--min-size", type=nonnegative_int, default=0, metavar="BYTES",
+                        help="ignore files smaller than this many bytes")
+    parser.add_argument("--exclude-dir", action="append", default=[], metavar="NAME",
+                        help="skip directories with this name (repeatable)")
     args = parser.parse_args()
     if not args.directory.is_dir():
         parser.error("directory must exist")
-    groups, errors = scan(args.directory)
+    groups, errors = scan(args.directory, args.min_size, args.exclude_dir)
     print(json.dumps({"duplicates": groups, "errors": errors}, indent=2))
     return 1 if errors else 0
 
